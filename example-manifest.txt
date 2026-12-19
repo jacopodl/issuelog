@@ -1,0 +1,5 @@
+# Files of the guided example. 'python tools/il.py init' deletes every path
+# listed here (relative to the tracker), then this file itself.
+example_project
+wordcount.md
+poc/wordcount
