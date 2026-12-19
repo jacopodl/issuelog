@@ -11,8 +11,8 @@ no script and no external font, so code hosts render it as an image.
 The value counts FIXED findings over all findings. The value color says what
 is still open:
     green   nothing open
-    amber   open findings, none of them High
-    red     at least one open High finding
+    amber   open findings, none of them Critical or High
+    red     at least one open Critical or High finding
     gray    no findings yet
 The text is white on every color, with at least 4.5:1 contrast.
 """
@@ -32,8 +32,8 @@ DEFAULT_OUTPUT = "badge.svg"
 COLORS = {
     "none": "#5F6472",   # gray: no findings yet
     "clear": "#2E7D4F",  # green: nothing open
-    "open": "#99600B",   # amber: open findings, none High
-    "high": "#B4233C",   # red: an open High finding
+    "open": "#99600B",   # amber: open findings, none Critical or High
+    "high": "#B4233C",   # red: an open Critical or High finding
 }
 LABEL_BACKGROUND = "#3A3F4B"
 
@@ -67,7 +67,7 @@ def summarize(components: List[model.Component]) -> Tuple[str, str]:
         return "none yet", "none"
     fixed = sum(f.status == "FIXED" for f in findings)
     open_findings = [f for f in findings if f.status in model.OPEN_STATUSES]
-    if any(f.severity == "High" for f in open_findings):
+    if any(f.severity in model.URGENT_SEVERITIES for f in open_findings):
         color = "high"
     elif open_findings:
         color = "open"

@@ -22,7 +22,9 @@ from typing import Dict, Iterator, List, Optional, Tuple
 
 STATUSES = ("OPEN", "PARTIAL", "FIXED", "WONTFIX")
 OPEN_STATUSES = ("OPEN", "PARTIAL")  # both count as open in the index
-SEVERITIES = ("High", "Medium", "Low", "Info")
+SEVERITIES = ("Critical", "High", "Medium", "Low", "Info")
+# Open findings at these levels turn the badge red and lead the dashboard.
+URGENT_SEVERITIES = ("Critical", "High")
 
 # Files of the tracker directory that are not component reports.
 NON_COMPONENT_FILES = {"README.md", "GUIDE.md"}

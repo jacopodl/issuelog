@@ -40,7 +40,7 @@ add components or findings run it for you.
 ## Top priorities
 
 <!--
-High-severity findings and quick wins, one line each:
+Critical and High findings and quick wins, one line each:
 - **ID**: one-line summary
 When one closes, strike it and keep it:
 - ~~**ID**: summary~~ *(FIXED YYYY-MM-DD, how)*

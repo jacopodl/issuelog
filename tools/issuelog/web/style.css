@@ -38,11 +38,12 @@
   --st-partial: #BE9A11;
   --st-fixed: #1EB37F;
   --st-wontfix: #6E7390;
-  /* Severity, Info to High: on a dark surface more severe is lighter. */
+  /* Severity, Info to Critical: on a dark surface more severe is lighter. */
   --sev-info: #435FA7;
   --sev-low: #5C7CCE;
   --sev-medium: #789BEF;
   --sev-high: #A9BDEC;
+  --sev-critical: #D6E0FA;
 }
 
 :root[data-theme="orbit"][data-mode="light"] {
@@ -66,11 +67,12 @@
   --st-partial: #D27238;
   --st-fixed: #43A47C;
   --st-wontfix: #8E93AB;
-  /* Severity, Info to High: on a light surface more severe is darker. */
+  /* Severity, Info to Critical: on a light surface more severe is darker. */
   --sev-info: #86AAF1;
   --sev-low: #5B86DD;
   --sev-medium: #3864BE;
   --sev-high: #214798;
+  --sev-critical: #13296B;
 }
 
 :root[data-theme="nord"][data-mode="dark"] {
@@ -98,6 +100,7 @@
   --sev-low: #5F89BC;
   --sev-medium: #7AA5D9;
   --sev-high: #95C1F7;
+  --sev-critical: #C6DEFB;
 }
 
 :root[data-theme="nord"][data-mode="light"] {
@@ -125,6 +128,7 @@
   --sev-low: #5A89C1;
   --sev-medium: #3E6BA1;
   --sev-high: #214E82;
+  --sev-critical: #11335C;
 }
 
 :root {
@@ -294,6 +298,7 @@ main { padding: 0 24px 56px; }
 .st-PARTIAL { --c: var(--st-partial); }
 .st-FIXED { --c: var(--st-fixed); }
 .st-WONTFIX { --c: var(--st-wontfix); }
+.sev-Critical { --c: var(--sev-critical); }
 .sev-High { --c: var(--sev-high); }
 .sev-Medium { --c: var(--sev-medium); }
 .sev-Low { --c: var(--sev-low); }

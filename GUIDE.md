@@ -251,7 +251,8 @@ Rules:
 
 | Level | Meaning |
 |---|---|
-| **High** | Memory unsafety, crashes, hangs, silent wrong output, data loss, anything exploitable. Fix first. |
+| **Critical** | Exploitable memory corruption, data loss or corruption that spreads, a failure that takes down every user or the whole process with no workaround. Drop everything else. |
+| **High** | Memory unsafety, crashes, hangs, silent wrong output, anything that could become exploitable. Fix first. |
 | **Medium** | Wrong behavior in a normal path, nondeterministic failures, portability or performance cliffs. |
 | **Low** | Edge-case correctness, poor diagnostics, benign but wrong behavior. |
 | **Info** | Latent hazards, contract or style smells, things safe today by luck. |
@@ -421,7 +422,7 @@ under these exact headings, which the tools look for:
    `python tools/il.py index` rebuilds it from the component files, and the
    commands that add components or findings run it for you. Never edit it by
    hand. Rows keep the order in which components were created.
-2. **`## Top priorities`**: the current shortlist of High-severity findings
+2. **`## Top priorities`**: the current shortlist of Critical and High findings
    and quick wins, one line each: `- **ID**: one-line summary`. When an item
    closes, strike it through and tag it with the date,
    `- ~~**ID**: summary~~ *(FIXED YYYY-MM-DD, how)*`, so the list doubles as a
@@ -446,7 +447,7 @@ row.
 - **Before starting** any audit or fix, read `## Review log` for what was
   already covered and `python tools/il.py claims` for what is in progress.
 - **When a finding is filed or changes status,** run `python tools/il.py index`
-  (automatic after `new-finding`). Add a new High finding to the priorities
+  (automatic after `new-finding`). Add a new Critical or High finding to the priorities
   with `priority add`; close a listed one with `priority close`.
 - **At the end of a session,** add one review-log entry with `il.py log`.
 - **Before finishing,** run `python tools/il.py check`: it reports a row whose
@@ -635,7 +636,7 @@ All commands are `python tools/il.py ...`, run from anywhere.
 4. Replace every `<placeholder>`; set **Reproducibility** (`flaky` measures it).
 5. Add the PoC (§11) and run `run <component>`: it must fail on the current
    build, or say why it cannot.
-6. A High finding, or a quick win: `priority add <ID>`. Then `check`.
+6. A Critical or High finding, or a quick win: `priority add <ID>`. Then `check`.
 
 **Close a finding**
 1. Verify the fix (§8), preferably live, and run the whole `run`.
@@ -726,7 +727,7 @@ orchestrator does it once the workers are done.
 - **Dashboard:** open findings as the lead figure; totals; the status split of
   all findings; findings per component split by status; open findings by
   severity; the README's top priorities in two tables, first the open ones and
-  then the fixed ones, each ordered by severity (High first) and, within a
+  then the fixed ones, each ordered by severity (Critical first) and, within a
   severity, by the README's own order.
 - **Statistics:** number of PoCs and their file types; the share of findings
   that have a PoC; the last result of every PoC; the median days from Found to
@@ -765,8 +766,8 @@ writes it alone). It is a small image in the usual two-part badge shape:
     [ <project name> issues | 107/143 fixed ]
 
 The right half counts FIXED findings over all findings, and its color says
-what is still open: green, nothing open; amber, open findings but none High;
-red, at least one open High finding; gray, no findings yet. The text is
+what is still open: green, nothing open; amber, open findings but none Critical or High;
+red, at least one open Critical or High finding; gray, no findings yet. The text is
 white, with at least 4.5:1 contrast on each color. Change the left half with
 `[badge] label`; leave `[badge] output` empty to turn the badge off.
 

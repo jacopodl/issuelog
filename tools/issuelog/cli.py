@@ -328,7 +328,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("new-finding", help="add a finding skeleton with the next free ID")
     p.add_argument("component", help="component file name without .md")
     p.add_argument("title", help="short noun phrase naming the defect")
-    p.add_argument("-s", "--severity", default="Medium", help="High, Medium, Low or Info, with an optional qualifier")
+    p.add_argument("-s", "--severity", default="Medium", help="Critical, High, Medium, Low or Info, with an optional qualifier")
     p.add_argument("-l", "--location", default="", help="e.g. \"`src/x.c:42` (`parse_expr`)\"")
     p.add_argument("--agent", help="your agent name, required when the component is claimed")
     p.set_defaults(handler=cmd_new_finding)

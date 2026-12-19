@@ -19,7 +19,9 @@
     { key: "WONTFIX", label: "Won't fix", icon: "\u2298" } // circled slash
   ];
   const STATUS = Object.fromEntries(STATUSES.map((s) => [s.key, s]));
-  const SEVERITIES = ["High", "Medium", "Low", "Info"];
+  const SEVERITIES = ["Critical", "High", "Medium", "Low", "Info"];
+  // Open findings at these levels lead the dashboard ("fix these first").
+  const URGENT = new Set(["Critical", "High"]);
   const OPEN_STATUSES = new Set(["OPEN", "PARTIAL"]);
   const CLOSED_STATUSES = new Set(["FIXED", "WONTFIX"]);
   const DAY = 86400000;
@@ -291,7 +293,7 @@
     const counts = countBy(list, "status");
     const total = list.length;
     const open = (counts.OPEN || 0) + (counts.PARTIAL || 0);
-    const openHigh = list.filter((f) => OPEN_STATUSES.has(f.status) && f.severity === "High").length;
+    const openHigh = list.filter((f) => OPEN_STATUSES.has(f.status) && URGENT.has(f.severity)).length;
 
     if (!total) {
       root.appendChild(el("div", { class: "card" }, el("p", { class: "empty", text: "No findings yet. File the first one with: python tools/il.py new-finding" })));
@@ -303,7 +305,7 @@
       tile("Total findings", total, plural(components().length, "component")),
       tile("Fixed", counts.FIXED || 0, `${pct(counts.FIXED || 0, total)}% of all findings`),
       tile("Won't fix", counts.WONTFIX || 0, "closed as intended or out of scope"),
-      tile("Open, High severity", openHigh, openHigh ? "fix these first" : "none open"),
+      tile("Open, Critical or High", openHigh, openHigh ? "fix these first" : "none open"),
     ]));
 
     const grid = el("div", { class: "grid", style: "margin-top: 16px" });
@@ -345,7 +347,7 @@
       [priorityTable(closedPrio, "No priority closed yet.")], "span-12"));
   }
 
-  /** Position of a severity in SEVERITIES (High first); unknown ones last. */
+  /** Position of a severity in SEVERITIES (Critical first); unknown ones last. */
   function severityRank(severity) {
     const rank = SEVERITIES.indexOf(severity);
     return rank < 0 ? SEVERITIES.length : rank;
@@ -395,7 +397,7 @@
       const claim = DATA.claims.find((k) => k.component === c.stem);
       return [
         c.name, own.length, own.filter((f) => OPEN_STATUSES.has(f.status)).length,
-        own.filter((f) => OPEN_STATUSES.has(f.status) && f.severity === "High").length,
+        own.filter((f) => OPEN_STATUSES.has(f.status) && URGENT.has(f.severity)).length,
         ownPocs.length, `${pct(own.filter((f) => f.pocs.length).length, own.length)}%`,
         c.lastReviewed || "", claim ? `${claim.agent}${claim.task ? ": " + claim.task : ""}` : "",
       ];
@@ -751,7 +753,7 @@
     return out;
   }
 
-  const RADIUS = { High: 10, Medium: 8, Low: 6.5, Info: 5.5 };
+  const RADIUS = { Critical: 11.5, High: 10, Medium: 8, Low: 6.5, Info: 5.5 };
   const nodeRadius = (n) => (n.type === "component" ? 16 : RADIUS[n.f.severity] || 6);
 
   function drawGraph() {
