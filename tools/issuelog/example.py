@@ -13,9 +13,10 @@ for confirmation unless --yes is given.
 
 from __future__ import annotations
 
+import re
 import shutil
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 from . import claims, readme, textfile
 from .config import CONFIG_NAME, Config
@@ -70,7 +71,7 @@ def plan(config: Config) -> List[Path]:
     return [p for p in manifest_paths(config) if p.exists()]
 
 
-def init(config: Config, name: str = "") -> List[str]:
+def init(config: Config, name: str = "", layout: Optional[str] = None) -> List[str]:
     """Delete the example, clean the README, optionally set the project name.
 
     Returns a list of human-readable actions taken.
@@ -98,12 +99,19 @@ def init(config: Config, name: str = "") -> List[str]:
             textfile.write(config.readme, updated)
             actions.append("cleaned README.md")
 
+    profile = config.tracker / CONFIG_NAME
+    content = profile.read_text(encoding="utf-8")
+    updated = content
     if name:
-        profile = config.tracker / CONFIG_NAME
-        content = profile.read_text(encoding="utf-8")
-        if NAME_PLACEHOLDER in content:
-            textfile.write(profile, content.replace(NAME_PLACEHOLDER, name))
-            actions.append(f"set the project name in {CONFIG_NAME}")
+        updated = updated.replace(NAME_PLACEHOLDER, name)
+    if layout and layout != config.layout:
+        # Rewrite only the value of the existing key, keeping its comments.
+        updated, count = re.subn(r"(?m)^layout\s*=.*$", f"layout = {layout}", updated, count=1)
+        if not count:
+            updated = updated.replace("[project]\n", f"[project]\nlayout = {layout}\n", 1)
+    if updated != content:
+        textfile.write(profile, updated)
+        actions.append(f"updated {CONFIG_NAME}" + (f" (layout: {layout})" if layout and layout != config.layout else ""))
 
     if readme.update_index(config):
         actions.append("rebuilt the README index")

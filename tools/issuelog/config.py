@@ -4,6 +4,20 @@ The tracker directory is the one that holds issuelog.ini, README.md, GUIDE.md
 and the component files. The tools live inside it (tools/issuelog/), so it is
 found from this file's own location rather than from the working directory:
 the commands work the same wherever they are launched from.
+
+The target, the repository whose code is under test, is found by layout:
+
+  embedded    the tracker lives inside the target (as issues/, for example):
+              [project] root in issuelog.ini says where the target is, and it
+              is the same on every machine, so it is committed.
+  standalone  the tracker has a repository of its own, and the target is
+              wherever each person cloned it. That path is per machine, so it
+              is not in issuelog.ini but in issuelog.local.ini (never
+              committed), written by 'il.py target PATH' or by the question
+              asked on the first interactive run. Unset, it defaults to "..".
+
+In both layouts the ISSUELOG_TARGET environment variable, then
+issuelog.local.ini, override everything else.
 """
 
 from __future__ import annotations
@@ -16,7 +30,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from . import textfile
+
 CONFIG_NAME = "issuelog.ini"
+LOCAL_NAME = "issuelog.local.ini"  # per-machine settings, never committed
+TARGET_ENV = "ISSUELOG_TARGET"
+LAYOUTS = ("embedded", "standalone")
+STANDALONE_DEFAULT_TARGET = ".."
 
 # tools/issuelog/config.py -> parents[0] is tools/issuelog, [1] tools, [2] the tracker.
 TRACKER_DIR = Path(__file__).resolve().parents[2]
@@ -42,7 +62,7 @@ class PocKind:
 @dataclass
 class Config:
     tracker: Path
-    root: Path
+    root: Path  # the target repository: PoCs run from here
     name: str
     mode: str
     stale_after_hours: float
@@ -54,6 +74,10 @@ class Config:
     run_env: Dict[str, str] = field(default_factory=dict)
     env_commands: Dict[str, str] = field(default_factory=dict)
     site_output: str = ""  # where 'il.py site' writes, relative to the tracker
+    layout: str = "embedded"
+    # Where root came from: "env", "local" (issuelog.local.ini), "profile"
+    # (issuelog.ini) or "default" (standalone with nothing set: "..").
+    root_source: str = "profile"
     badge_output: str = ""  # the badge file, relative to the tracker; empty: no badge
     badge_label: str = ""   # left half of the badge; empty: "<name> issues"
 
@@ -80,6 +104,66 @@ def _split_list(value: str) -> List[str]:
     """Split a comma- or newline-separated value, dropping empty items."""
     items = value.replace("\n", ",").split(",")
     return [item.strip() for item in items if item.strip()]
+
+
+def read_local_target(tracker: Path) -> str:
+    """The target saved in issuelog.local.ini, or "" if none."""
+    parser = configparser.ConfigParser(interpolation=None)
+    try:
+        parser.read(tracker / LOCAL_NAME, encoding="utf-8")
+    except configparser.Error as exc:
+        raise ConfigError(f"{tracker / LOCAL_NAME}: {exc}") from exc
+    return parser.get("project", "target", fallback="").strip()
+
+
+def save_local_target(tracker: Path, target: Path) -> Path:
+    """Remember the target for this machine. Other local settings are kept."""
+    path = tracker / LOCAL_NAME
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.optionxform = str  # type: ignore[assignment]
+    parser.read(path, encoding="utf-8")
+    if not parser.has_section("project"):
+        parser.add_section("project")
+    parser.set("project", "target", target.as_posix())
+    lines = ["# Settings for this machine only: never commit this file (GUIDE.md §1).", ""]
+    for section in parser.sections():
+        lines.append(f"[{section}]")
+        lines.extend(f"{key} = {value}" for key, value in parser.items(section))
+        lines.append("")
+    textfile.write(path, "\n".join(lines))
+    return path
+
+
+def _resolve_target(tracker: Path, layout: str, profile_root: str):
+    """The target directory and where it came from (see the module docstring).
+
+    Relative paths are relative to the tracker, wherever the command runs.
+    """
+    from_env = os.environ.get(TARGET_ENV, "").strip()
+    if from_env:
+        return (tracker / from_env).resolve(), "env"
+    local = read_local_target(tracker)
+    if local:
+        return (tracker / local).resolve(), "local"
+    if layout == "standalone":
+        return (tracker / STANDALONE_DEFAULT_TARGET).resolve(), "default"
+    return (tracker / profile_root).resolve(), "profile"
+
+
+def require_target(config: "Config") -> None:
+    """Fail clearly when the target is missing, before running anything there."""
+    if not config.root.is_dir():
+        raise ConfigError(f"the target {config.root} does not exist ({describe_target_source(config)}); "
+                          f"set it with: python tools/il.py target PATH")
+
+
+def describe_target_source(config: "Config") -> str:
+    return {
+        "env": f"from the {TARGET_ENV} environment variable",
+        "local": f"from {LOCAL_NAME}",
+        "profile": f"from [project] root in {CONFIG_NAME}",
+        "default": f"standalone layout, none set: assumed {STANDALONE_DEFAULT_TARGET}",
+    }[config.root_source]
 
 
 def load(tracker: Path = TRACKER_DIR) -> Config:
@@ -111,9 +195,16 @@ def load(tracker: Path = TRACKER_DIR) -> Config:
     except ValueError as exc:
         raise ConfigError(f"{path}: {exc}") from exc
 
+    layout = get("project", "layout", "embedded")
+    if layout not in LAYOUTS:
+        raise ConfigError(f"[project] layout must be one of {', '.join(LAYOUTS)}, not '{layout}'")
+    root, root_source = _resolve_target(tracker, layout, get("project", "root", "."))
+
     config = Config(
         tracker=tracker,
-        root=(tracker / get("project", "root", ".")).resolve(),
+        root=root,
+        layout=layout,
+        root_source=root_source,
         name=get("project", "name", "<Project name>"),
         mode=mode,
         stale_after_hours=stale,

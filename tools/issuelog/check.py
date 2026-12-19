@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from . import claims, model
-from .config import Config
+from .config import CONFIG_NAME, LOCAL_NAME, Config, describe_target_source
 from .example import MANIFEST
 from .runner import DirectiveError, read_expectation
 
@@ -50,6 +50,7 @@ class Checker:
         self.check_pocs(components)
         self.check_claims(components)
         self.check_related(components)
+        self.check_target()
         if (self.config.tracker / MANIFEST).exists():
             self.warn(self.config.tracker / MANIFEST, None,
                       "the guided example is still here: run 'il.py init' before tracking real issues")
@@ -207,6 +208,23 @@ class Checker:
                                    f"{finding.id}: **Related:** names {target}, which is not a finding")
                     elif target == finding.id:
                         self.error(component.path, finding.related_line, f"{finding.id} is related to itself")
+
+    # --- target ------------------------------------------------------------
+
+    def check_target(self) -> None:
+        """The target must exist; in standalone layout it should be set on purpose."""
+        config = self.config
+        profile = config.tracker / CONFIG_NAME
+        if not config.root.is_dir():
+            self.error(profile, None, f"the target {config.root} does not exist ({describe_target_source(config)}): "
+                                      "set it with 'il.py target PATH'")
+        elif config.root_source == "default":
+            self.warn(profile, None, f"standalone layout with no target set: assuming {config.root}; "
+                                     "confirm it with 'il.py target PATH'")
+        ignore = config.tracker / ".gitignore"
+        if (config.tracker / LOCAL_NAME).exists() and ignore.is_file() \
+                and LOCAL_NAME not in ignore.read_text(encoding="utf-8").split():
+            self.warn(ignore, None, f"{LOCAL_NAME} holds per-machine paths: add it to .gitignore")
 
     # --- claims --------------------------------------------------------------
 

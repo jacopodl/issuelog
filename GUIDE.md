@@ -18,8 +18,9 @@ agents work in parallel.
 issuelog is a template: copy it into your project, look at the guided
 example, remove it, fill in the profile.
 
-1. **Copy** this directory into your repository, usually as `issues/`. That
-   directory is `TRACKER_DIR` below.
+1. **Copy** this directory into your repository, usually as `issues/`
+   (*embedded* layout), or into a repository of its own (*standalone*
+   layout, §1.1). That directory is `TRACKER_DIR` below.
 2. **Read the guided example**: `wordcount.md`, its code in
    `example_project/` and its PoCs in `poc/wordcount/`. It shows an open, a
    fixed and a wontfixed finding, the README entries they produce, and a PoC
@@ -29,8 +30,10 @@ example, remove it, fill in the profile.
 3. **Remove the example for good** before tracking real issues:
    `python tools/il.py init --name "<your project>"`. It deletes the files
    listed in `example-manifest.txt`, removes the example's README entries and
-   puts the project name in `README.md` and `issuelog.ini`. `check` warns
-   while the example is still there.
+   puts the project name in `README.md` and `issuelog.ini`. Run from a
+   terminal, it also asks for the layout (or pass `--layout`) and, for a
+   standalone tracker, where the target is. `check` warns while the example
+   is still there.
 4. **Fill in `issuelog.ini`** (§1): how to build, how to run a PoC, which
    paths are protected, whether agents may commit.
 5. **Point your agents here**: add to the project's `AGENTS.md` (or
@@ -53,7 +56,8 @@ the guide unchanged unless you really need to.
 | Section and key | Meaning |
 |---|---|
 | `[project] name` | The project's name, set by `init --name`. |
-| `[project] root` | The repository root, relative to the tracker (`..` when the tracker is `issues/`). PoCs run from there. |
+| `[project] layout` | `embedded` or `standalone`: where the tracker lives (§1.1). |
+| `[project] root` | Embedded layout only: the target's root, relative to the tracker (`..` when the tracker is `issues/`). PoCs run from there. |
 | `[project] build`, `suites` | How to build the artifact under test, and the existing test suites with their commands. Read by agents, not run by the tools. |
 | `[project] protected` | Paths agents must not modify unless explicitly asked (vendored code, sibling repositories). |
 | `[project] commits` | Whether agents may commit tracker changes, and in which style. Empty means no. |
@@ -70,6 +74,38 @@ the guide unchanged unless you really need to.
 Command templates take the placeholders `{file}`, `{python}`, `{root}`,
 `{tracker}` and `{build}`. Write paths in them with forward slashes, also on
 Windows.
+
+### 1.1 Layout: where the tracker lives
+
+The **target** is the repository whose code is under test: PoCs run from its
+root (the `{root}` placeholder), and the **Found:** line records its revision.
+
+- **embedded** (the default): the tracker is a directory of the target, such
+  as `issues/`. The target is `[project] root`, relative to the tracker, the
+  same on every machine.
+- **standalone**: the tracker is a repository of its own, so findings, PoCs
+  and history stay out of the target (a third-party project, a codebase you
+  may not commit to, or several people testing their own clones). Where the
+  target is cloned differs from machine to machine, so it is not in
+  `issuelog.ini`. Each machine says it once:
+
+  ```
+  python tools/il.py target PATH       # saved in issuelog.local.ini
+  python tools/il.py target            # shows the target, and where it came from
+  ```
+
+  `issuelog.local.ini` is per machine and is in `.gitignore`: never commit
+  it. If nothing is set, the first command run from a terminal asks for the
+  path and saves it. Agents and scripts are never asked: they assume `..`,
+  that is, the tracker cloned inside the target's directory, and `check`
+  warns until the target is set on purpose. (A tracker cloned inside the
+  target is untracked there; add its directory to the target's own
+  `.git/info/exclude` to keep it out of the target's status.)
+
+In both layouts the `ISSUELOG_TARGET` environment variable, then
+`issuelog.local.ini`, take precedence: useful to point one run at another
+clone. `run`, `flaky`, `env` and `site --run` stop with a clear error when the
+target does not exist, and `check` reports it.
 
 ---
 
@@ -121,6 +157,7 @@ TRACKER_DIR/
   state/                # last PoC results, read by the site; never committed
   site/                 # the generated status site (§17); not committed by default
   badge.svg             # the status badge (§17); generated, meant to be committed
+  issuelog.local.ini    # per-machine settings, such as the target (§1.1); never committed
   .gitignore            # keeps claims/, state/, site/ and bytecode out of version control
 ```
 
@@ -645,6 +682,7 @@ success, 1 when a check or a PoC fails, 2 on a usage or configuration error.
 | `priority add\|close\|list [ID] ["text"]` | Add a finding to `## Top priorities`, strike it through once closed, or list the entries with their status. |
 | `site [--run] [-o DIR]` | Generate the status site and the badge (§17); `--run` reruns every PoC first. |
 | `badge [-o FILE]` | Write only the status badge (§17). |
+| `target [PATH]` | Show the target and where it came from, or set it for this machine (§1.1). |
 | `log "<text>"` | Append a dated entry to `## Review log`. |
 | `new-component <name> <PREFIX> "<value>"` | Create a component file, its `poc/` directory and its index row. |
 | `new-finding <component> "<title>" [-s] [-l] [--agent]` | Insert a finding skeleton with the next free ID and a filled **Found:** line. |
@@ -652,7 +690,7 @@ success, 1 when a check or a PoC fails, 2 on a usage or configuration error.
 | `release <component> --agent <name> [--force]` | Release a claim. |
 | `claims` | List current claims and the coordination mode. |
 | `env` | Print revision, system and the `[env]` facts, plus a ready **Found:** line. |
-| `init [--name] [--yes]` | Remove the guided example and set the project name (§0). |
+| `init [--name] [--layout] [--yes]` | Remove the guided example, set the project name and the layout (§0, §1.1). |
 
 The tools use only the Python standard library. Their code lives in
 `tools/issuelog/`, one module per concern: `config` (profile), `model`

@@ -1,3 +1,5 @@
+# Per-machine settings, such as where the target is cloned (GUIDE.md §1).
+issuelog.local.ini
 # Claims and the README lock are live coordination state, never history.
 claims/
 # Python bytecode of the tools.

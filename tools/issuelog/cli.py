@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from . import badge, check, claims, envinfo, example, model, readme, runner, scaffold, site
+from . import config as profile
 from .config import Config, ConfigError, load
 
 
@@ -22,6 +23,7 @@ def _rel(config: Config, path: Path) -> str:
 # --- commands --------------------------------------------------------------
 
 def cmd_run(config: Config, args: argparse.Namespace) -> int:
+    profile.require_target(config)
     paths = runner.collect(config, args.component)
     if args.component and not paths:
         print(f"no PoCs for component '{args.component}'")
@@ -48,6 +50,7 @@ def cmd_run(config: Config, args: argparse.Namespace) -> int:
 
 
 def cmd_flaky(config: Config, args: argparse.Namespace) -> int:
+    profile.require_target(config)
     path = Path(args.poc).resolve()
     if not path.is_file() or path.suffix not in config.poc_kinds:
         print(f"{args.poc}: not a PoC file with a [poc{path.suffix}] section")
@@ -128,6 +131,7 @@ def cmd_priority(config: Config, args: argparse.Namespace) -> int:
 
 def cmd_site(config: Config, args: argparse.Namespace) -> int:
     if args.run:
+        profile.require_target(config)
         paths = runner.collect(config)
         build = runner.build_for(config, paths)
         results = [runner.run_one(config, path, build) for path in paths]
@@ -192,7 +196,9 @@ def cmd_claims(config: Config, args: argparse.Namespace) -> int:
 
 
 def cmd_env(config: Config, args: argparse.Namespace) -> int:
+    profile.require_target(config)
     rev, system, extra = envinfo.collect(config)
+    print(f"target:   {config.root}")
     print(f"revision: {rev}")
     print(f"system:   {system}")
     for label, answer in extra.items():
@@ -200,6 +206,46 @@ def cmd_env(config: Config, args: argparse.Namespace) -> int:
     print()
     print(envinfo.found_line(config))
     return 0
+
+
+def cmd_target(config: Config, args: argparse.Namespace) -> int:
+    if args.path:
+        path = Path(args.path).expanduser().resolve()  # relative to where the command runs
+        if not path.is_dir():
+            print(f"error: {path} is not a directory", file=sys.stderr)
+            return 2
+        saved = profile.save_local_target(config.tracker, path)
+        print(f"target set to {path} (saved in {_rel(config, saved)}, for this machine only)")
+        if config.root_source == "env":
+            print(f"note: {profile.TARGET_ENV} is set and still wins over it")
+        return 0
+    print(f"layout:   {config.layout}")
+    print(f"target:   {config.root}{'' if config.root.is_dir() else '  (does not exist)'}")
+    print(f"source:   {profile.describe_target_source(config)}")
+    if config.root.is_dir():
+        print(f"revision: {envinfo.revision(config.root)}")
+    return 0
+
+
+def ask_target(config: Config) -> Config:
+    """First interactive run of a standalone tracker: ask where the target is.
+
+    Only when a person is at the terminal: agents and scripts never block on a
+    question, they get the ".." default (and a warning from check).
+    """
+    if config.root_source != "default" or not (sys.stdin.isatty() and sys.stdout.isatty()):
+        return config
+    print("This tracker is standalone (its own repository) and does not know yet")
+    print("where the repository under test, the target, is on this machine.")
+    while True:
+        answer = input(f"Target directory [{config.root}]: ").strip()
+        path = Path(answer).expanduser().resolve() if answer else config.root
+        if path.is_dir():
+            break
+        print(f"{path} is not a directory")
+    saved = profile.save_local_target(config.tracker, path)
+    print(f"saved in {_rel(config, saved)} (change it with: python tools/il.py target PATH)\n")
+    return load()
 
 
 def cmd_init(config: Config, args: argparse.Namespace) -> int:
@@ -212,11 +258,19 @@ def cmd_init(config: Config, args: argparse.Namespace) -> int:
         if input("Continue? [y/N] ").strip().lower() not in ("y", "yes"):
             print("nothing changed")
             return 1
-    actions = example.init(config, args.name)
+    layout = args.layout
+    if layout is None and not args.yes and sys.stdin.isatty():
+        print("Where does this tracker live?")
+        print("  embedded    inside the project it tracks (as issues/, for example)")
+        print("  standalone  in a repository of its own, next to a clone of the project")
+        while layout not in profile.LAYOUTS:
+            layout = input(f"Layout [{config.layout}]: ").strip() or config.layout
+    actions = example.init(config, args.name, layout)
     for action in actions:
         print(action)
     if not actions:
         print("nothing to do: the tracker is already initialized")
+    ask_target(load())  # a tracker that just became standalone needs its target
     return 0
 
 
@@ -300,8 +354,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("init", help="remove the guided example and set the project name")
     p.add_argument("--name", default="", help="project name to put in README.md and issuelog.ini")
+    p.add_argument("--layout", choices=profile.LAYOUTS,
+                   help="embedded: the tracker lives inside the project; standalone: it has its own repository")
     p.add_argument("-y", "--yes", action="store_true", help="do not ask for confirmation")
     p.set_defaults(handler=cmd_init)
+
+    p = sub.add_parser("target", help="show the target (the repository under test), or set it for this machine")
+    p.add_argument("path", nargs="?", help="the target directory, saved in issuelog.local.ini")
+    p.set_defaults(handler=cmd_target)
 
     return parser
 
@@ -316,6 +376,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         config = load()
+        if args.command != "target":  # 'target' shows or sets it: no question first
+            config = ask_target(config)
         return args.handler(config, args)
     except EXPECTED_ERRORS as exc:
         # Known failures get one clear line, not a traceback.

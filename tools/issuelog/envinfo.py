@@ -26,12 +26,16 @@ def _first_line(argv: List[str], cwd: Path) -> Optional[str]:
 
 
 def revision(root: Path) -> str:
-    """Short commit hash of the repository, marked '-dirty' with local changes."""
+    """Short commit hash of the repository, marked '-dirty' with local changes.
+
+    Only changes to tracked files count: untracked files, such as a standalone
+    tracker cloned inside the target's directory, do not change what is built.
+    """
     commit = _first_line(["git", "rev-parse", "--short", "HEAD"], root)
     if commit is None:
         return "no git revision"
     try:
-        status = subprocess.run(["git", "status", "--porcelain"], cwd=str(root), stdout=subprocess.PIPE,
+        status = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=str(root), stdout=subprocess.PIPE,
                                 stderr=subprocess.DEVNULL, timeout=10).stdout
     except (OSError, subprocess.TimeoutExpired):
         status = b""
