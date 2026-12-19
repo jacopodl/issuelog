@@ -56,13 +56,8 @@ passes 4/4.
 **Severity:** High (crash) · **Status:** FIXED (2026-12-18) · **Location:** `example_project/wordcount.py:22` (`longest_word`)
 **Found:** 2026-12-15 · example revision · any OS, Python 3.8+ · **Reproducibility:** always
 
-**Fix verified (confirmed live).** `max()` now receives `default=""`, so a
-text without words returns the empty string instead of raising:
-
-```python
-return max(text.split(), key=len, default="")
-```
-
+**Fix verified (confirmed live).** `longest_word` gives `max()` a default, so
+a text without words returns the empty string instead of raising.
 [`poc/wordcount/wc-001.py`](poc/wordcount/wc-001.py) passes 4/4: the empty
 text and a text of spaces return `""`, the two controls are unchanged.
 

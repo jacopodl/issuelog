@@ -330,15 +330,36 @@
     grid.appendChild(card("Open findings by severity", `${openList.length} open`, [valueRows(sevRows)], "span-4",
       table(["Severity", "Open"], sevRows.map((r) => [r.label, r.value]), [1])));
 
-    // Top priorities from the README, with their current status.
-    const prio = DATA.priorities.filter((p) => findingById[p.id] && (!state.component || findingById[p.id].component === state.component));
-    const prioBody = prio.length
-      ? el("ul", { class: "alerts" }, prio.map((p) => {
-          const f = findingById[p.id];
-          return el("li", null, [statusBadge(f.status), findingLink(f.id), el("span", { text: f.title })]);
-        }))
-      : el("p", { class: "empty", text: "No priorities listed in the README." });
-    grid.appendChild(card("Top priorities", "from README.md", [prioBody], "span-12"));
+    // Top priorities from the README, split by their current status: the open
+    // ones first, the closed ones after. Each table is ordered by severity, and
+    // within a severity by the README's own order.
+    const prio = DATA.priorities
+      .map((p, order) => ({ f: findingById[p.id], order }))
+      .filter((p) => p.f && (!state.component || p.f.component === state.component));
+    const prioOrder = (a, b) => severityRank(a.f.severity) - severityRank(b.f.severity) || a.order - b.order;
+    const openPrio = prio.filter((p) => OPEN_STATUSES.has(p.f.status)).sort(prioOrder);
+    const closedPrio = prio.filter((p) => !OPEN_STATUSES.has(p.f.status)).sort(prioOrder);
+    grid.appendChild(card("Top priorities: open", `${openPrio.length} from README.md, most severe first`,
+      [priorityTable(openPrio, "No open finding among the priorities.")], "span-12"));
+    grid.appendChild(card("Top priorities: fixed", `${closedPrio.length} from README.md, most severe first`,
+      [priorityTable(closedPrio, "No priority closed yet.")], "span-12"));
+  }
+
+  /** Position of a severity in SEVERITIES (High first); unknown ones last. */
+  function severityRank(severity) {
+    const rank = SEVERITIES.indexOf(severity);
+    return rank < 0 ? SEVERITIES.length : rank;
+  }
+
+  /** The priority findings as a table: severity, ID, title, status. */
+  function priorityTable(items, emptyText) {
+    if (!items.length) return el("p", { class: "empty", text: emptyText });
+    return el("div", { class: "table-wrap" }, [table(["Severity", "ID", "Title", "Status"], items.map(({ f }) => [
+      el("span", { class: "sev-cell" }, [el("span", { class: `swatch sev-${f.severity} fill`, "aria-hidden": "true" }), f.severity || "?"]),
+      findingLink(f.id),
+      f.title,
+      el("span", null, [statusBadge(f.status), f.statusDate ? el("span", { class: "muted", text: ` ${f.statusDate}` }) : null]),
+    ]))]);
   }
 
   /** A finding ID that opens it in the graph. */

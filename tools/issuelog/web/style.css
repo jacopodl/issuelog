@@ -337,6 +337,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* --- alerts ------------------------------------------------------------- */
 
+/* Priority tables: the severity swatch beside its name, never color alone. */
+.sev-cell { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
 .alerts { list-style: none; margin: 0; padding: 0; }
 .alerts li { padding: 8px 0; border-bottom: 1px solid var(--line); display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
 .alerts li:last-child { border-bottom: none; }

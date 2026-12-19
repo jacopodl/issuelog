@@ -292,15 +292,24 @@ in a collapsible block:
 **Found:** ...   (kept as it was: the timeline needs the date)
 **Related:** ...   (kept, if there was one)
 
-**Fix verified (<evidence level>).** What changed and why it is correct now,
-with the new `file:line`, the key line(s) and the observed result.
+**Fix verified (<evidence level>).** What changed, in prose, and why it is
+correct now, with the observed result (the PoC passes, what was checked).
 
 <details><summary>Original report</summary>
 
-...the original OPEN text, verbatim...
+...the original OPEN text: the description, the PoC and the suggested fix...
 
 </details>
 ```
+
+- **No implemented code in the fix.** Say what the fix does, not how it is
+  written: the code is in the repository, and a copy here only goes stale.
+  Name functions and files when it helps; do not paste the changed lines.
+- **The original report stays as it was filed**, with its suggested fix and
+  any snippet in it. Leave out the intermediate history: attempts that were
+  reviewed and dropped, probe logs, notes on half-done states. If a step taught
+  something that still matters (a design decision, a constraint on the fix),
+  say it in one sentence in the fix paragraph.
 
 ### PARTIAL
 
@@ -716,7 +725,9 @@ orchestrator does it once the workers are done.
 
 - **Dashboard:** open findings as the lead figure; totals; the status split of
   all findings; findings per component split by status; open findings by
-  severity; the README's top priorities with their current status.
+  severity; the README's top priorities in two tables, first the open ones and
+  then the fixed ones, each ordered by severity (High first) and, within a
+  severity, by the README's own order.
 - **Statistics:** number of PoCs and their file types; the share of findings
   that have a PoC; the last result of every PoC; the median days from Found to
   Fixed; **Needs attention**, the PoC results that contradict the tracker (a
